@@ -1,7 +1,7 @@
 // Laptop + coffee + Wi-Fi scene, written straight to an animated SVG.
 // Usage: node tools/generate-desk.mjs   (no dependencies)
 import { writeFileSync } from "node:fs";
-import { box, cone, cyl, sphere, su, render, COLS, ROWS, CW, CH, RAMP, TAU } from "./engine.mjs";
+import { box, cyl, sphere, torus, render, COLS, ROWS, CW, CH, RAMP, TAU } from "./engine.mjs";
 const { sin, cos, abs, max, min, hypot, atan2, floor, PI } = Math;
 
 const FRAMES = 96, SECONDS = 9;
@@ -21,19 +21,6 @@ const width = (l) => l.slice(1).reduce((n, [w]) => n + w + 1, l[0]);
 const TOTAL = CODE.reduce((n, l) => n + width(l), 0);
 
 const LX = -0.42, HINGE = [-0.74, -0.42], LID = 1.0; // laptop centre, hinge (y, z), lid length
-
-// Semi-transparent hand: slides in, types while the code appears, slides out
-const SKIN = [255, 190, 150], OPACITY = 0.72, SIZE = 1.4;
-const FINGERS = [[-0.25, 0.02], [-0.085, -0.05], [0.08, -0.03], [0.235, 0.05]]; // x offset, reach (z)
-const ORDER = [1, 3, 0, 2, 1, 0, 3, 2, 0, 1, 2, 3];
-function handAt(t) {
-  const p = phase(t), q = p > 0.93 ? p - 1 : p, tick = floor(p * FRAMES + 0.5);
-  const alpha = ramp(q, 0, 0.05) * (1 - ramp(q, 0.46, 0.52));
-  const typing = q > 0.05 && q < 0.45;
-  const x = LX + 0.12 + 0.34 * sin(q * 26), z = 0.05 * sin(q * 41);
-  const finger = typing && tick % 2 === 0 ? ORDER[(tick / 2) % ORDER.length] : -1; // pressed on every other frame
-  return { alpha, x, z, y: -0.45 * (1 - alpha), finger };
-}
 
 const desk = {
   colors: {
@@ -56,8 +43,7 @@ const desk = {
     // Wi-Fi: connects arc by arc, then pulses, then drops when the lid closes
     const beat = floor(((q - 0.1) / 0.66) * 25) % 5;
     const bars = !power ? 0 : q < 0.1 ? min(4, 1 + floor((q + 0.04) / 0.03)) : q > 0.76 ? 4 : [4, 4, 2, 3, 4][beat];
-    const hand = handAt(t), tip = FINGERS[hand.finger];
-    const hitKey = tip ? floor((hand.z + tip[1] * SIZE + 0.32) / 0.115) * 15 + floor((hand.x + tip[0] * 1.15 * SIZE - LX + 0.92) / 0.123) : -1;
+    const hitKey = typing ? floor(p * 96) * 7 : -1;
     const bob = 0.035 * sin(u * 2);
 
     const onScreen = (col, v) => {
@@ -84,7 +70,7 @@ const desk = {
         const kz = (z + 0.32) / 0.115, kx = (x + 0.92) / 0.123;
         if (kz > 0 && kz < 4) {
           const id = floor(kz) * 15 + floor(kx);
-          if (kx % 1 > 0.2 && kz % 1 > 0.18) top = id === hitKey ? "lit" : "key";
+          if (kx % 1 > 0.2 && kz % 1 > 0.18) top = id === hitKey % 60 ? "lit" : "key";
         } else if (abs(x) < 0.22 && z > 0.22 && z < 0.5) top = "key";
       }
       add(box(x, y - HINGE[0] + 0.05, z - 0.08, 1.04, 0.05, 0.52, 0.04), top);
@@ -123,65 +109,30 @@ const desk = {
   },
 };
 
-const hand = {
-  ...desk, colors: { skin: SKIN }, fixed: {}, ambient: 0.3, step: 0.8,
-  at: (u, t) => {
-    const h = handAt(t);
-    if (h.alpha < 0.05) return () => [9, "skin"];
-    return (x0, y0, z0) => {
-      const x = (x0 - h.x) / SIZE, y = (y0 - h.y + 0.67) / SIZE - 0.67, z = (z0 - h.z) / SIZE; // scaled around the fingertips
-      // Back of the hand and forearm
-      let d = su(cone(x, y, z, [-0.17, -0.74, 0.42], [-0.09, -1.0, 0.72], 0.1, 0.12), cone(x, y, z, [0.15, -0.74, 0.42], [0.09, -1.0, 0.72], 0.1, 0.12), 0.16);
-      d = su(d, cone(x, y, z, [0, -1.02, 0.74], [0.08, -1.3, 1.1], 0.15, 0.17), 0.1);
-      FINGERS.forEach(([fx, fz], i) => {
-        const press = i === h.finger ? 0 : 0.09, k = [fx * 1.1, -0.53 + press * 0.6, 0.17 + fz];
-        d = su(d, cone(x, y, z, [fx * 0.9, -0.73, 0.42], k, 0.062, 0.055), 0.03);
-        d = min(d, cone(x, y, z, k, [fx * 1.15, -0.67 + press, fz], 0.055, 0.045));
-      });
-      d = su(d, cone(x, y, z, [-0.2, -0.95, 0.62], [-0.41, -0.8, 0.36], 0.08, 0.055), 0.06); // thumb
-      return [d * SIZE, "skin"];
-    };
-  },
-};
-
-const scenes = render(desk, FRAMES), hands = render(hand, FRAMES);
-const colors = Object.values(desk.colors), BG = [13, 17, 23];
-const tone = (rgb, light) => rgb.map((v) => v * (0.4 + 0.15 * (light >> 1)));
-const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-const classes = new Map(); // colour -> class name
-const classFor = (rgb) => {
-  const key = rgb.map((v) => min(255, Math.round(v / 8) * 8)).join();
-  if (!classes.has(key)) classes.set(key, `c${classes.size.toString(36)}`);
-  return classes.get(key);
-};
-const groups = scenes.map((grid, f) => {
-  const { alpha } = handAt(f / FRAMES);
-  const over = hands[f].split("\n"), isHand = (r, c) => (over[r]?.charCodeAt(c) || 32) > 32;
+const grids = render(desk, FRAMES);
+const colors = Object.values(desk.colors);
+const used = new Set();
+const groups = grids.map((g, f) => {
   let out = "";
-  grid.split("\n").forEach((row, r) => {
-    let run = null;
-    const flush = () => {
-      if (run) out += `<text class="${run.cls}" x="${run.c * CW}" y="${(r + 1) * CH - 2}"${run.text.length > 1 ? ` textLength="${run.text.length * CW}"` : ""}>${run.text}</text>`;
-      run = null;
-    };
-    for (let c = 0; c < max(row.length, over[r].length); c++) {
-      const a = (row.charCodeAt(c) || 32) - 48, b = (over[r].charCodeAt(c) || 32) - 48;
-      if (a < 0 && b < 0) { flush(); continue; }
-      let rgb = a < 0 ? BG : tone(colors[floor(a / 10)], a % 10), glyph = RAMP[(b < 0 ? a : b) % 10];
-      if (b >= 0) rgb = mix(rgb, tone(SKIN, b % 10), OPACITY * alpha);
-      else if (isHand(r, c - 1) || isHand(r, c + 1) || isHand(r + 1, c)) rgb = mix(rgb, BG, 0.8 * alpha); // dark outline
-      const cls = classFor(rgb);
-      if (run && run.cls !== cls) flush();
-      run ??= { cls, c, text: "" };
-      run.text += glyph;
+  g.split("\n").forEach((row, r) => {
+    for (const q of row.matchAll(/[^ ]+/g)) {
+      const cells = [...q[0]].map((c) => c.charCodeAt(0) - 48);
+      for (let i = 0; i < cells.length;) {
+        const cls = (v) => floor(v / 10) * 5 + ((v % 10) >> 1);
+        let j = i, text = "";
+        while (j < cells.length && cls(cells[j]) === cls(cells[i])) text += RAMP[cells[j++] % 10];
+        used.add(cls(cells[i]));
+        out += `<text class="c${cls(cells[i])}" x="${(q.index + i) * CW}" y="${(r + 1) * CH - 2}"${text.length > 1 ? ` textLength="${text.length * CW}"` : ""}>${text}</text>`;
+        i = j;
+      }
     }
-    flush();
   });
   return `<g class="f" style="animation-delay:${((f * SECONDS) / FRAMES - SECONDS).toFixed(3)}s">${out}</g>`;
 });
-const css = [...classes].map(([rgb, name]) => `.${name}{fill:rgb(${rgb})}`).join("");
+const css = [...used].sort((a, b) => a - b).map((c) =>
+  `.c${c}{fill:rgb(${colors[floor(c / 5)].map((v) => Math.round(v * (0.4 + 0.15 * (c % 5)))).join()})}`).join("");
 const W = COLS * CW, H = ROWS * CH;
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="3D ASCII laptop with a translucent hand typing code next to a steaming coffee, with a Wi-Fi symbol connecting above it">
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="3D ASCII laptop typing code next to a steaming coffee, with a Wi-Fi symbol connecting above it">
 <style>text{font:bold 10px Consolas,Menlo,"DejaVu Sans Mono",monospace}${css}
 .f{visibility:hidden;animation:s ${SECONDS}s step-end infinite}
 @keyframes s{0%{visibility:visible}${(100 / FRAMES).toFixed(4)}%,100%{visibility:hidden}}
