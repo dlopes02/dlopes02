@@ -15,9 +15,11 @@ const COLORS = {
   case: [150, 158, 190], inner: [50, 58, 90], tray: [62, 70, 104], strap: [20, 24, 36], board: [45, 120, 105], chip: [120, 135, 165], gpu: [225, 230, 245],
   blade: [150, 165, 200], gap: [45, 52, 80], tube: [95, 105, 135], metal: [165, 175, 205], key: [95, 105, 140],
   screen: [60, 90, 150], pink: [255, 110, 170], blue: [90, 190, 255], green: [120, 240, 140], yellow: [255, 215, 90], text: [235, 240, 255],
+  drop: [225, 255, 235], rain: [70, 235, 120], trail: [30, 130, 75],
   mug: [255, 205, 60], coffee: [175, 105, 60], steam: [170, 200, 225], on: [70, 225, 255], off: [100, 120, 165],
 };
-const FIXED = { gap: 0.25, screen: 0.06, pink: 0.95, blue: 0.95, green: 0.95, yellow: 0.95, text: 0.95, on: 0.95, rgb: 0.95 };
+const FIXED = { gap: 0.25, screen: 0.06, pink: 0.95, blue: 0.95, green: 0.95, yellow: 0.95, text: 0.95, on: 0.95, rgb: 0.95, drop: 0.95, rain: 0.95, trail: 0.95 };
+const DIGITS = "0123456789ABCDEFXZ$=+*:"; // falling code glyphs
 const GLOW = [[60, 220, 255], [80, 130, 255], [165, 90, 255], [255, 80, 190], [165, 90, 255], [80, 130, 255]]; // RGB lighting cycle
 const hue = (h) => GLOW[floor((((h % 1) + 1) % 1) * GLOW.length)];
 
@@ -115,12 +117,13 @@ function sceneAt(t) {
     return "screen";
   };
 
-  const graph = (x, y) => {
-    if (y > 0.28) return y > 0.33 && y < 0.386 && x > -0.58 && x < 0.1 ? (x < -0.3 ? "text" : x > -0.26 ? "blue" : "screen") : "screen"; // title
-    const u = (x + 0.58) / 0.116, i = floor(u);
-    if (u < 0 || u >= 10 || u % 1 > 0.7 || y < -0.38) return "screen";
-    const level = 0.3 + 0.2 * sin(t * TAU * 4 + i * 1.3) + 0.12 * sin(t * TAU * 7 - i * 2.1), h = y + 0.38;
-    return h > level ? "screen" : h > 0.42 ? "pink" : h > 0.24 ? "yellow" : "green";
+  // Falling code: [material, glyph index]
+  const rain = (x, y) => {
+    const cell = floor((x + 0.634) / 0.0288), col = floor(cell / 3), row = floor((0.431 - y) / 0.0513);
+    if (cell < 0 || cell > 43 || cell % 3 === 2 || row < 0 || row > 16) return ["screen", 0];
+    const head = (t * (3 + (col * 7) % 4) + ((col * 0.618) % 1)) * 26, behind = (((floor(head) - row) % 26) + 26) % 26;
+    const code = floor(abs(sin(cell * 12.9898 + row * 78.233 + (behind < 3 ? floor(t * FRAMES) : 0)) * 43758.5)) % DIGITS.length;
+    return [behind < 1 ? "drop" : behind < 5 ? "rain" : behind < 12 ? "trail" : "screen", code];
   };
 
   const dist = (x, y, z) => {
@@ -130,16 +133,16 @@ function sceneAt(t) {
     const far = box(tx, ty - TOWER.H / 2, tz, TOWER.L + 0.06, TOWER.H / 2 + 0.06, TOWER.W + 0.03, 0);
     if (far > 0.05) add(far + 0.02, "case"); else tower(tx, ty, tz);
 
-    // Monitors: code on the left, live graph on the right
+    // Monitors: code on the left, falling code on the right
     const mz = z + 0.12, my = y - 0.02;
     for (let i = 0; i < 2; i++) {
       const mx = x - MON[i], near = box(mx, y + 0.25, mz, 0.75, 0.85, 0.3, 0);
       if (near > 0.05) { add(near + 0.02, "metal"); continue; }
       const logo = hypot(mx, my);
-      let face = "metal";
-      if (mz > 0.02 && abs(mx) < 0.665 && abs(my) < 0.45) face = i ? graph(mx, my) : onScreen(mx, my);
+      let face = "metal", tint = 0;
+      if (mz > 0.02 && abs(mx) < 0.665 && abs(my) < 0.45) [face, tint] = i ? rain(mx, my) : [onScreen(mx, my), 0];
       else if (mz < -0.02 && logo > 0.1 && logo < 0.17) face = "text";
-      add(box(mx, my, mz, 0.7, 0.49, 0.035, 0.02), face);
+      add(box(mx, my, mz, 0.7, 0.49, 0.035, 0.02), face, tint);
       add(box(mx, y + 0.7, mz + 0.06, 0.07, 0.3, 0.03, 0.02), "metal");
       add(box(mx, y - FLOOR - 0.03, mz, 0.3, 0.025, 0.2, 0.02), "metal");
     }
@@ -165,7 +168,7 @@ function sceneAt(t) {
     add(ell(ox, oy + 0.03, oz, 0.2, 0.035, 0.3), "rgb", atan2(oz, ox) / TAU + glow);
 
     // Coffee
-    const cx = x + 2.17, cz = z - 0.55, c = y - FLOOR - 0.24;
+    const cx = x + 2.3, cz = z - 0.55, c = y - FLOOR - 0.24;
     add(max(cyl(cx, c, cz, 0.19, 0.19, 0.03), -cyl(cx, c - 0.06, cz, 0.15, 0.17)), "mug");
     add(cyl(cx, c - 0.12, cz, 0.155, 0.015), "coffee");
     add(max(hypot(hypot(cx - 0.2, c) - 0.1, cz) - 0.035, 0.18 - hypot(cx, cz)), "mug");
@@ -195,7 +198,7 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 function renderFrame(f) {
   const t = f / FRAMES, p = phase(t), { dist, info } = sceneAt(t);
   const angle = 0.1 * sin(TAU * p) + REAR * ramp(p, 0.58, 0.73) + (TAU - REAR) * ramp(p, 0.87, 1); // pauses facing the cabling
-  const back = ramp(p, 0.58, 0.64) * (1 - ramp(p, 0.95, 1)), zoom = ZOOM * (1 + 0.09 * back), lift = 0.024 - 0.104 * back; // whole rows, so the code stays crisp
+  const back = ramp(p, 0.58, 0.64) * (1 - ramp(p, 0.95, 1)), zoom = ZOOM * (1 + 0.09 * back), lift = 0.024 - 0.145 * back; // whole rows, so the code stays crisp
   const cp = cos(PITCH), sp = sin(PITCH), ca = cos(angle), sa = sin(angle);
   const world = (x, y, z) => {
     const y1 = y * cp + z * sp, z1 = -y * sp + z * cp;
@@ -222,7 +225,7 @@ function renderFrame(f) {
           light = min(0.99, 0.24 + 0.62 * diff + 0.3 * (1 - max(0, n[2])) ** 3);
         }
         rgb = (m === "rgb" ? hue(h) : COLORS[m]).map((v) => v * (0.4 + 0.6 * light));
-        glyph = RAMP[min(9, floor(light * 10))];
+        glyph = m === "drop" || m === "rain" || m === "trail" ? DIGITS[h] : RAMP[min(9, floor(light * 10))];
         break;
       }
       z -= d * 0.8;
@@ -282,7 +285,7 @@ if (!isMainThread) {
   });
   const css = [...classes].map(([rgb, name]) => `.${name}{fill:rgb(${rgb})}`).join("");
   const W = COLS * CW, H = ROWS * CH;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="3D ASCII desk setup: a glass-sided tower PC with spinning RGB fans, two monitors with code and a live graph, a steaming coffee and a Wi-Fi symbol">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="3D ASCII desk setup: a glass-sided tower PC with spinning RGB fans, two monitors with code, a steaming coffee and a Wi-Fi symbol">
 <style>text{font:bold 10px Consolas,Menlo,"DejaVu Sans Mono",monospace}${css}
 .f{visibility:hidden;animation:s ${SECONDS}s step-end infinite}
 @keyframes s{0%{visibility:visible}${(100 / FRAMES).toFixed(4)}%,100%{visibility:hidden}}
