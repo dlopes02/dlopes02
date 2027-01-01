@@ -55,6 +55,7 @@ const ramp = (p, a, b) => { const k = min(1, max(0, (p - a) / (b - a))); return 
 const sway = (p) => 0.1 * sin(TAU * p); // gentle swing of the camera
 const phase = (t) => (t + 0.55) % 1; // the first frame shows the finished screen
 const TILT = [cos(0.1), sin(0.1)]; // slight slope of a real keyboard
+const SPACE = 46; // key id of the space bar
 const FLOOR = -1.0, MON = [-1.65, -0.2], WIFI = -0.93; // desk height, monitor centres
 const TOWER = { x: 1.52, z: 0, yaw: 0.6, L: 0.74, H: 1.56, W: 0.42 }; // front is +x, glass is +z (local)
 
@@ -62,7 +63,12 @@ function sceneAt(t) {
   const p = phase(t), spin = t * TAU * (18 / 7), glow = 3 * t;
   const typed = p > 0.7 ? 0 : TOTAL * min(1, max(0, (p - 0.03) / 0.32)), typing = p > 0.03 && p < 0.35;
   const beat = floor(t * 24) % 6, bars = [4, 4, 4, 2, 3, 4][(beat + 1) % 6];
-  const hitKey = typing ? (floor(p * FRAMES) * 11) % 56 : -1;
+  // Two hands typing: each key stays down for two frames, every fifth stroke of the right hand is the space bar
+  const beatL = floor(p * FRAMES / 2), beatR = floor((p * FRAMES + 1) / 2), pick = (n, k) => floor(abs(sin(n * 12.9898 + k)) * 43758.5);
+  const keysDown = !typing ? [] : [
+    (pick(beatL, 1) % 3) * 14 + pick(beatL, 2) % 6,
+    beatR % 5 === 0 ? SPACE : (pick(beatR, 3) % 3) * 14 + 7 + pick(beatR, 4) % 6,
+  ];
   const cy = cos(TOWER.yaw), sy = sin(TOWER.yaw), bob = 0.03 * sin(t * TAU * 2);
   let d, m, h; // nearest distance, material, hue
   const add = (v, name, tint = 0) => { if (v < d) { d = v; m = name; h = tint; } };
@@ -136,8 +142,10 @@ function sceneAt(t) {
   let sum = 0;
   const built = CODE.filter((l) => typed >= (sum += width(l)) - 1e-6).length;
   const scroll = round(SCROLL * (ramp(p, 0.43, 0.47) - ramp(p, 0.51, 0.54)));
-  const move = ramp(p, 0.35, 0.39), away = ramp(p, 0.42, 0.46), clicked = p > 0.395 && p < 0.43;
-  const curX = round(36 - 27 * move + 21 * away), curY = round(13 - 3 * move + 1 * away);
+  const move = ramp(p, 0.35, 0.39), away = ramp(p, 0.42, 0.46), home = ramp(p, 0.54, 0.58), clicked = p > 0.395 && p < 0.43;
+  const cursor = [36 - 27 * move + 21 * away + 6 * home, 13 - 3 * move + away + 2 * home], [curX, curY] = cursor.map(round);
+  const mouseX = 0.24 + (cursor[0] - 36) * 0.0055, mouseZ = 0.7 + (cursor[1] - 13) * 0.035; // the mouse follows the cursor
+  const scrolling = (p > 0.43 && p < 0.47) || (p > 0.51 && p < 0.54);
   const browser = Array.from({ length: 17 }, () => Array(44).fill(null));
   const put = (row, col, text, color) => { for (let i = 0; i < text.length; i++) if (text[i] !== " " && browser[row]?.[col + i] !== undefined) browser[row][col + i] = [color, text[i]]; };
   for (const [line, row, col, text, color] of PAGE) {
@@ -180,18 +188,19 @@ function sceneAt(t) {
     const v = (kz + 0.216) / 0.108, u = (kx + 0.6) / 0.0858 - 0.25 * (floor(v) % 2);
     let top = "key", tint = 0;
     if (ky > 0.02 && u > 0 && u < 14 && v > 0 && v < 4) {
-      const space = v > 3 && u > 4 && u < 10, id = floor(v) * 14 + floor(u);
-      if (space || u % 1 > 0.34) { top = id === hitKey ? "text" : "rgb"; tint = kx * 0.9 + v * 0.08 - glow; }
+      const space = v > 3 && u > 4 && u < 10, id = space ? SPACE : floor(v) * 14 + floor(u);
+      if (space || u % 1 > 0.34) { top = keysDown.includes(id) ? "text" : keysDown.some((k) => k !== SPACE && abs(k - id) === 1) ? "gap" : "rgb"; tint = kx * 0.9 + v * 0.08 - glow; }
       else top = "gap";
     }
     add(box(kx, ky, kz, 0.66, 0.035, 0.26, 0.02), top, tint);
 
     // Gaming mouse: glowing rim, split buttons, lit wheel and palm logo
-    const ox = x - 0.24, qy = y - FLOOR - 0.05, qz = z - 0.7;
+    const ox = x - mouseX, qy = y - FLOOR - 0.05, qz = z - mouseZ;
     const oy = qy * TILT[0] + qz * TILT[1], oz = qz * TILT[0] - qy * TILT[1];
     const wheel = abs(ox) < 0.03 && oz > -0.17 && oz < -0.06, logo = hypot(ox, oz - 0.12) < 0.05;
+    const lit = (clicked && ox < -0.018 && oz < -0.02) || (scrolling && abs(ox) < 0.05 && oz < -0.02); // pressed button, turning wheel
     const split = (abs(ox) < 0.018 && oz < 0) || abs(oz) < 0.022;
-    add(ell(ox, oy - 0.02, oz, 0.15, 0.12, 0.25), wheel || logo ? "rgb" : split ? "gap" : "gpu", 0.5 - glow);
+    add(ell(ox, oy - 0.02, oz, 0.15, 0.12, 0.25), lit ? "on" : wheel || logo ? "rgb" : split ? "gap" : "gpu", 0.5 - glow);
     add(ell(ox, oy + 0.03, oz, 0.2, 0.035, 0.3), "rgb", atan2(oz, ox) / TAU + glow);
 
     // Coffee
