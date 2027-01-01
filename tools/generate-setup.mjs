@@ -6,7 +6,7 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 import { box, cone, cyl, ell, sphere, RAMP, TAU } from "./engine.mjs";
 const { sin, cos, abs, max, min, hypot, atan2, floor, round } = Math;
 
-const COLS = 160, ROWS = 64, CW = 6, CH = 10;
+const COLS = 160, ROWS = 68, CW = 6, CH = 10;
 const FRAMES = 96, SECONDS = 10;
 const PITCH = 0.27, ZOOM = 0.0048, DY = 0.03, DEPTH = 2.5;
 const BG = [13, 17, 23];
@@ -36,6 +36,7 @@ const TOTAL = CODE.reduce((n, l) => n + width(l), 0);
 
 const ramp = (p, a, b) => { const k = min(1, max(0, (p - a) / (b - a))); return k * k * (3 - 2 * k); };
 const phase = (t) => (t + 0.55) % 1; // the first frame shows the finished screen
+const TILT = [cos(0.65), sin(0.65)]; // keyboard slope
 const FLOOR = -1.0, MON = -1.05; // desk height, monitor centre
 const TOWER = { x: 1.0, z: 0, yaw: 0.6, L: 0.74, H: 1.56, W: 0.37 }; // front is +x, glass is +z (local)
 
@@ -43,7 +44,7 @@ function sceneAt(t) {
   const p = phase(t), spin = t * TAU * (18 / 7), glow = 3 * t;
   const typed = p > 0.87 ? 0 : TOTAL * min(1, max(0, (p - 0.03) / 0.45)), typing = p > 0.03 && p < 0.48;
   const beat = floor(t * 24) % 6, bars = [4, 4, 4, 2, 3, 4][(beat + 1) % 6];
-  const hitKey = typing ? (floor(p * FRAMES) * 7) % 42 : -1;
+  const hitKey = typing ? (floor(p * FRAMES) * 11) % 56 : -1;
   const cy = cos(TOWER.yaw), sy = sin(TOWER.yaw), bob = 0.03 * sin(t * TAU * 2);
   let d, m, h; // nearest distance, material, hue
   const add = (v, name, tint = 0) => { if (v < d) { d = v; m = name; h = tint; } };
@@ -117,24 +118,34 @@ function sceneAt(t) {
       add(box(mx, y - FLOOR - 0.03, mz, 0.34, 0.025, 0.2, 0.02), "metal");
     }
 
-    // Keyboard and mouse
-    const kx = x - MON + 0.14, kz = z - 0.62, u = (kx + 0.58) / 0.083, v = (kz + 0.15) / 0.1;
-    let top = "metal", tint = 0;
-    if (y > FLOOR + 0.05 && u > 0 && u < 14 && v > 0 && v < 3) {
-      const id = floor(v) * 14 + floor(u);
-      if (id === hitKey) top = "text"; else if (u % 1 > 0.3) top = "key"; else { top = "rgb"; tint = kx * 0.4 + glow; }
+    // Mechanical keyboard, tilted towards the viewer, every key backlit
+    const kx = x + 0.86, dy = y - FLOOR - 0.19, dz = z - 0.7;
+    const ky = dy * TILT[0] + dz * TILT[1], kz = dz * TILT[0] - dy * TILT[1];
+    const u = (kx + 0.6) / 0.0858, v = (kz + 0.24) / 0.12;
+    let top = "key", tint = 0;
+    if (ky > 0.02 && u > 0 && u < 14 && v > 0 && v < 4) {
+      const space = v > 3 && u > 4 && u < 10, id = floor(v) * 14 + floor(u);
+      if (v % 1 > 0.42 && (space || u % 1 > 0.32)) { top = id === hitKey ? "text" : "rgb"; tint = kx * 0.9 + v * 0.08 - glow; }
+      else top = "gap";
     }
-    add(box(kx, y - FLOOR - 0.04, kz, 0.62, 0.035, 0.19, 0.02), top, tint);
-    add(ell(x - MON - 0.61, y - FLOOR - 0.04, z - 0.62, 0.075, 0.06, 0.12), "metal");
+    add(box(kx, ky, kz, 0.66, 0.035, 0.28, 0.02), top, tint);
+
+    // Gaming mouse, same slope: glowing rim, split buttons, lit wheel and palm logo
+    const ox = x - 0.06, qy = y - FLOOR - 0.17, qz = z - 0.7;
+    const oy = qy * TILT[0] + qz * TILT[1], oz = qz * TILT[0] - qy * TILT[1];
+    const wheel = abs(ox) < 0.03 && oz > -0.17 && oz < -0.06, logo = hypot(ox, oz - 0.12) < 0.05;
+    const split = (abs(ox) < 0.018 && oz < 0) || abs(oz) < 0.022;
+    add(ell(ox, oy - 0.02, oz, 0.15, 0.12, 0.25), wheel || logo ? "rgb" : split ? "gap" : "gpu", 0.5 - glow);
+    add(ell(ox, oy + 0.03, oz, 0.2, 0.035, 0.3), "rgb", atan2(oz, ox) / TAU + glow);
 
     // Coffee
-    const cx = x + 0.1, cz = z - 0.66, c = y - FLOOR - 0.24;
+    const cx = x + 1.84, cz = z - 0.66, c = y - FLOOR - 0.24;
     add(max(cyl(cx, c, cz, 0.19, 0.19, 0.03), -cyl(cx, c - 0.06, cz, 0.15, 0.17)), "mug");
     add(cyl(cx, c - 0.12, cz, 0.155, 0.015), "coffee");
     add(max(hypot(hypot(cx - 0.2, c) - 0.1, cz) - 0.035, 0.18 - hypot(cx, cz)), "mug");
     add(cyl(cx, c + 0.21, cz, 0.26, 0.02), "metal");
     for (let i = 0; i < 2; i++) {
-      const e = c - 0.15, end = 0.42 + 0.08 * sin(t * TAU * 3 + i * 2.5);
+      const e = c - 0.15, end = 0.36 + 0.07 * sin(t * TAU * 3 + i * 2.5);
       add(max(hypot(cx + 0.06 - 0.12 * i - 0.045 * sin(y * 10 - t * TAU * 6 + i * 2), cz) - 0.036, -e, e - end), "steam");
     }
 
