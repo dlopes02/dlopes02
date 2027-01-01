@@ -39,7 +39,7 @@ const TOTAL = CODE.reduce((n, l) => n + width(l), 0);
 const fill = (line, row, col, w, rows, glyph, color) => Array.from({ length: rows }, (_, i) => [line, row + i, col, glyph.repeat(w), color]);
 const PAGE = [
   [0, 0, 1, "DLOPES", "pink"], [0, 0, 24, "HOME", "text"], [0, 0, 30, "WORK", "muted"], [0, 0, 36, "ABOUT", "muted"],
-  [1, 2, 1, "HELLO, WORLD!", "text"], [1, 3, 1, "I BUILD WEBSITES", "text"],
+  [1, 2, 1, "HELLO, WORLD!", "text"], [1, 3, 1, "FULL STACK DEV", "text"],
   [2, 5, 1, "=================", "muted"], [2, 6, 1, "=============", "muted"],
   ...fill(3, 2, 23, 20, 7, "@", "rgb"),
   [4, 8, 1, "@@@ START @@@", "green"],
