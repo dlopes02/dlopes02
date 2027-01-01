@@ -56,7 +56,7 @@ const sway = (p) => 0.1 * sin(TAU * p); // gentle swing of the camera
 const phase = (t) => (t + 0.55) % 1; // the first frame shows the finished screen
 const TILT = [cos(0.1), sin(0.1)]; // slight slope of a real keyboard
 const SPACE = 46; // key id of the space bar
-const FLOOR = -1.0, MON = [-1.65, -0.2], WIFI = -0.93; // desk height, monitor centres
+const FLOOR = -1.0, MON = [{ x: -1.6, z: 0.02, yaw: 0.35 }, { x: -0.2, z: -0.12, yaw: 0 }], WIFI = -0.93; // desk height, monitors (the left one is angled towards the viewer)
 const TOWER = { x: 1.52, z: 0, yaw: 0.6, L: 0.74, H: 1.56, W: 0.42 }; // front is +x, glass is +z (local)
 
 function sceneAt(t) {
@@ -126,8 +126,9 @@ function sceneAt(t) {
     add(box(x - 0.52, y - 0.95, z + 0.3, 0.1, 0.14, 0.03, 0.01), "metal");
   };
 
+  const slant = Math.tan(PITCH) * sin(MON[0].yaw + sway(p)); // keeps each code line on one character row of the angled screen
   const onScreen = (x, y) => {
-    const col = (x + 0.58) / 0.041, r = floor((0.38 - y) / 0.1026), f = (0.38 - y) / 0.1026 - r;
+    const col = (x + 0.58) / 0.041, v = (0.33 - y - slant * x) / 0.1026, r = floor(v), f = v - r;
     if (r < 0 || r >= CODE.length || f > 0.5) return "screen";
     let at = col;
     for (let i = 0; i < r; i++) at += width(CODE[i]);
@@ -171,15 +172,16 @@ function sceneAt(t) {
     // Monitors: code on the left, the website it builds on the right
     const mz = z + 0.12, my = y - 0.02;
     for (let i = 0; i < 2; i++) {
-      const mx = x - MON[i], near = box(mx, y + 0.25, mz, 0.75, 0.85, 0.3, 0);
+      const c = cos(MON[i].yaw), n = sin(MON[i].yaw), dx = x - MON[i].x, dz = z - MON[i].z;
+      const mx = dx * c - dz * n, sz = dx * n + dz * c, near = box(mx, y + 0.25, sz, 0.75, 0.85, 0.3, 0);
       if (near > 0.05) { add(near + 0.02, "metal"); continue; }
       const logo = hypot(mx, my);
       let face = "metal", tint = 0;
-      if (mz > 0.02 && abs(mx) < 0.665 && abs(my) < 0.45) [face, tint] = i ? site(mx, my + level * mx) : [onScreen(mx, my + level * mx), 0];
-      else if (mz < -0.02 && logo > 0.1 && logo < 0.17) face = "text";
-      add(box(mx, my, mz, 0.7, 0.49, 0.035, 0.02), face, tint);
-      add(box(mx, y + 0.7, mz + 0.06, 0.07, 0.3, 0.03, 0.02), "metal");
-      add(box(mx, y - FLOOR - 0.03, mz, 0.3, 0.025, 0.2, 0.02), "metal");
+      if (sz > 0.02 && abs(mx) < 0.665 && abs(my) < 0.45) [face, tint] = i ? site(mx, my + level * mx) : [onScreen(mx, my), 0];
+      else if (sz < -0.02 && logo > 0.1 && logo < 0.17) face = "text";
+      add(box(mx, my, sz, 0.7, 0.49, 0.035, 0.02), face, tint);
+      add(box(mx, y + 0.7, sz + 0.06, 0.07, 0.3, 0.03, 0.02), "metal");
+      add(box(mx, y - FLOOR - 0.03, sz, 0.3, 0.025, 0.2, 0.02), "metal");
     }
 
     // Mechanical keyboard, lying on the desk, every key backlit
