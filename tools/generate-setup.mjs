@@ -229,7 +229,7 @@ function sceneAt(t) {
     }
 
     // Wi-Fi above the monitors
-    const wx = x - WIFI, wy = y - 0.64 - bob, a = min(0.8, max(-0.8, atan2(wx, wy)));
+    const wx = x - WIFI, wy = y - 0.75 - bob, a = min(0.8, max(-0.8, atan2(wx, wy)));
     add(sphere(wx, wy, mz, 0.07), "on");
     for (let i = 1; i <= 3; i++) {
       const R = 0.02 + 0.21 * i;
@@ -248,7 +248,7 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 function renderFrame(f) {
   const t = f / FRAMES, p = phase(t), { dist, info } = sceneAt(t);
   const angle = sway(p) + REAR * ramp(p, 0.58, 0.73) + (TAU - REAR) * ramp(p, 0.87, 1); // pauses facing the cabling
-  const back = ramp(p, 0.58, 0.64) * (1 - ramp(p, 0.95, 1)), zoom = ZOOM * (1 + 0.09 * back), lift = 0.024 - 0.145 * back; // whole rows, so the code stays crisp
+  const back = ramp(p, 0.58, 0.64) * (1 - ramp(p, 0.95, 1)), zoom = ZOOM * (1 + 0.13 * back), lift = 0.024 - 0.095 * back; // whole rows, so the code stays crisp
   const cp = cos(PITCH), sp = sin(PITCH), ca = cos(angle), sa = sin(angle);
   const world = (x, y, z) => {
     const y1 = y * cp + z * sp, z1 = -y * sp + z * cp;
