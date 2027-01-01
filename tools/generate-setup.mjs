@@ -38,7 +38,6 @@ const REAR = TAU / 2 + 0.58; // angle that shows the rear panel of the tower hea
 const ramp = (p, a, b) => { const k = min(1, max(0, (p - a) / (b - a))); return k * k * (3 - 2 * k); };
 const phase = (t) => (t + 0.55) % 1; // the first frame shows the finished screen
 const TILT = [cos(0.1), sin(0.1)]; // slight slope of a real keyboard
-const MOUSE = [cos(0.45), sin(0.45)]; // mouse yaw
 const FLOOR = -1.0, MON = [-1.65, -0.2], WIFI = -0.93; // desk height, monitor centres
 const TOWER = { x: 1.52, z: 0, yaw: 0.6, L: 0.74, H: 1.56, W: 0.42 }; // front is +x, glass is +z (local)
 
@@ -158,8 +157,7 @@ function sceneAt(t) {
     add(box(kx, ky, kz, 0.66, 0.035, 0.26, 0.02), top, tint);
 
     // Gaming mouse: glowing rim, split buttons, lit wheel and palm logo
-    const dx = x - 0.24, dm = z - 0.7, qy = y - FLOOR - 0.05; // turned slightly, as a hand leaves it
-    const ox = dx * MOUSE[0] + dm * MOUSE[1], qz = dm * MOUSE[0] - dx * MOUSE[1];
+    const ox = x - 0.24, qy = y - FLOOR - 0.05, qz = z - 0.7;
     const oy = qy * TILT[0] + qz * TILT[1], oz = qz * TILT[0] - qy * TILT[1];
     const wheel = abs(ox) < 0.03 && oz > -0.17 && oz < -0.06, logo = hypot(ox, oz - 0.12) < 0.05;
     const split = (abs(ox) < 0.018 && oz < 0) || abs(oz) < 0.022;
