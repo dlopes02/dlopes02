@@ -6,16 +6,16 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 import { box, cone, cyl, ell, sphere, RAMP, TAU } from "./engine.mjs";
 const { sin, cos, abs, max, min, hypot, atan2, floor, round } = Math;
 
-const COLS = 160, ROWS = 68, CW = 6, CH = 10;
+const COLS = 164, ROWS = 68, CW = 6, CH = 10;
 const FRAMES = 96, SECONDS = 10;
-const PITCH = 0.27, ZOOM = 0.0048, DY = 0.03, DEPTH = 2.5;
+const PITCH = 0.36, ZOOM = 0.0048, DEPTH = 2.6;
 const BG = [13, 17, 23];
 
 const COLORS = {
   case: [150, 158, 190], inner: [50, 58, 90], board: [45, 120, 105], chip: [120, 135, 165], gpu: [225, 230, 245],
   blade: [150, 165, 200], gap: [45, 52, 80], tube: [95, 105, 135], metal: [165, 175, 205], key: [95, 105, 140],
   screen: [60, 90, 150], pink: [255, 110, 170], blue: [90, 190, 255], green: [120, 240, 140], yellow: [255, 215, 90], text: [235, 240, 255],
-  mug: [255, 120, 70], coffee: [175, 105, 60], steam: [170, 200, 225], on: [70, 225, 255], off: [100, 120, 165],
+  mug: [255, 205, 60], coffee: [175, 105, 60], steam: [170, 200, 225], on: [70, 225, 255], off: [100, 120, 165],
 };
 const FIXED = { gap: 0.25, screen: 0.06, pink: 0.95, blue: 0.95, green: 0.95, yellow: 0.95, text: 0.95, on: 0.95, rgb: 0.95 };
 const GLOW = [[60, 220, 255], [80, 130, 255], [165, 90, 255], [255, 80, 190], [165, 90, 255], [80, 130, 255]]; // RGB lighting cycle
@@ -36,7 +36,7 @@ const TOTAL = CODE.reduce((n, l) => n + width(l), 0);
 
 const ramp = (p, a, b) => { const k = min(1, max(0, (p - a) / (b - a))); return k * k * (3 - 2 * k); };
 const phase = (t) => (t + 0.55) % 1; // the first frame shows the finished screen
-const TILT = [cos(0.65), sin(0.65)]; // keyboard slope
+const TILT = [cos(0.1), sin(0.1)]; // slight slope of a real keyboard
 const FLOOR = -1.0, MON = -1.05; // desk height, monitor centre
 const TOWER = { x: 1.0, z: 0, yaw: 0.6, L: 0.74, H: 1.56, W: 0.37 }; // front is +x, glass is +z (local)
 
@@ -86,7 +86,7 @@ function sceneAt(t) {
   };
 
   const onScreen = (x, y) => {
-    const col = (x + 0.7) / 0.041, r = floor((0.38 - y) / 0.1), f = (0.38 - y) / 0.1 - r;
+    const col = (x + 0.7) / 0.041, r = floor((0.38 - y) / 0.1026), f = (0.38 - y) / 0.1026 - r;
     if (r < 0 || r >= CODE.length || f > 0.55) return "screen";
     let at = col;
     for (let i = 0; i < r; i++) at += width(CODE[i]);
@@ -118,20 +118,20 @@ function sceneAt(t) {
       add(box(mx, y - FLOOR - 0.03, mz, 0.34, 0.025, 0.2, 0.02), "metal");
     }
 
-    // Mechanical keyboard, tilted towards the viewer, every key backlit
-    const kx = x + 0.86, dy = y - FLOOR - 0.19, dz = z - 0.7;
+    // Mechanical keyboard, lying on the desk, every key backlit
+    const kx = x + 0.86, dy = y - FLOOR - 0.06, dz = z - 0.7;
     const ky = dy * TILT[0] + dz * TILT[1], kz = dz * TILT[0] - dy * TILT[1];
-    const u = (kx + 0.6) / 0.0858, v = (kz + 0.24) / 0.12;
+    const v = (kz + 0.216) / 0.108, u = (kx + 0.6) / 0.0858 - 0.25 * (floor(v) % 2);
     let top = "key", tint = 0;
     if (ky > 0.02 && u > 0 && u < 14 && v > 0 && v < 4) {
       const space = v > 3 && u > 4 && u < 10, id = floor(v) * 14 + floor(u);
-      if (v % 1 > 0.42 && (space || u % 1 > 0.32)) { top = id === hitKey ? "text" : "rgb"; tint = kx * 0.9 + v * 0.08 - glow; }
+      if (space || u % 1 > 0.34) { top = id === hitKey ? "text" : "rgb"; tint = kx * 0.9 + v * 0.08 - glow; }
       else top = "gap";
     }
-    add(box(kx, ky, kz, 0.66, 0.035, 0.28, 0.02), top, tint);
+    add(box(kx, ky, kz, 0.66, 0.035, 0.26, 0.02), top, tint);
 
-    // Gaming mouse, same slope: glowing rim, split buttons, lit wheel and palm logo
-    const ox = x - 0.06, qy = y - FLOOR - 0.17, qz = z - 0.7;
+    // Gaming mouse: glowing rim, split buttons, lit wheel and palm logo
+    const ox = x - 0.06, qy = y - FLOOR - 0.05, qz = z - 0.7;
     const oy = qy * TILT[0] + qz * TILT[1], oz = qz * TILT[0] - qy * TILT[1];
     const wheel = abs(ox) < 0.03 && oz > -0.17 && oz < -0.06, logo = hypot(ox, oz - 0.12) < 0.05;
     const split = (abs(ox) < 0.018 && oz < 0) || abs(oz) < 0.022;
@@ -139,7 +139,7 @@ function sceneAt(t) {
     add(ell(ox, oy + 0.03, oz, 0.2, 0.035, 0.3), "rgb", atan2(oz, ox) / TAU + glow);
 
     // Coffee
-    const cx = x + 1.84, cz = z - 0.66, c = y - FLOOR - 0.24;
+    const cx = x + 2.0, cz = z - 0.55, c = y - FLOOR - 0.24;
     add(max(cyl(cx, c, cz, 0.19, 0.19, 0.03), -cyl(cx, c - 0.06, cz, 0.15, 0.17)), "mug");
     add(cyl(cx, c - 0.12, cz, 0.155, 0.015), "coffee");
     add(max(hypot(hypot(cx - 0.2, c) - 0.1, cz) - 0.035, 0.18 - hypot(cx, cz)), "mug");
@@ -169,6 +169,7 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 function renderFrame(f) {
   const t = f / FRAMES, p = phase(t), { dist, info } = sceneAt(t);
   const angle = 0.1 * sin(TAU * p) + TAU * ramp(p, 0.72, 1);
+  const back = ramp(p, 0.72, 0.79) * (1 - ramp(p, 0.94, 1)), zoom = ZOOM * (1 + 0.09 * back), lift = 0.05 - 0.13 * back;
   const cp = cos(PITCH), sp = sin(PITCH), ca = cos(angle), sa = sin(angle);
   const world = (x, y, z) => {
     const y1 = y * cp + z * sp, z1 = -y * sp + z * cp;
@@ -181,7 +182,7 @@ function renderFrame(f) {
   };
 
   return Array.from({ length: ROWS }, (_, r) => Array.from({ length: COLS }, (_, c) => {
-    const px = (c + 0.5 - COLS / 2) * CW * ZOOM, py = (ROWS / 2 - r - 0.5) * CH * ZOOM + DY;
+    const px = (c + 0.5 - COLS / 2) * CW * zoom, py = (ROWS / 2 - r - 0.5) * CH * zoom + lift;
     let z = DEPTH, rgb = null, glyph = " ";
     for (let i = 0; i < 130 && z > -DEPTH; i++) {
       const d = at(px, py, z);
