@@ -1,3 +1,3 @@
 <div align="center">
-<img src="https://raw.githubusercontent.com/dlopes02/dlopes02/main/debug-desk.svg" alt="A 3D ASCII laptop typing code next to a steaming coffee, with a Wi-Fi symbol connecting above it" width="420">
+<img src="https://raw.githubusercontent.com/dlopes02/dlopes02/main/debug-setup.svg" alt="A 3D ASCII desk setup: a glass-sided tower PC with spinning RGB fans, a monitor typing code, a steaming coffee and a Wi-Fi symbol" width="480">
 </div>
