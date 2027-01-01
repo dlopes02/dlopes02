@@ -29,7 +29,7 @@ const desk = {
     mug: [255, 120, 70], coffee: [175, 105, 60], steam: [170, 200, 225], on: [70, 225, 255], off: [100, 120, 165],
   },
   fixed: { lit: 1, screen: 0.06, pink: 0.95, blue: 0.95, green: 0.95, yellow: 0.95, text: 0.95, on: 0.95 },
-  pitch: 0.34, zoom: 0.0066, step: 0.7, dy: 0.1, ambient: 0.22,
+  pitch: 0.34, zoom: 0.0068, step: 0.7, dy: 0.1, ambient: 0.22,
   angle: (turn) => {
     const p = phase(turn / TAU);
     return 0.13 * sin(TAU * p) + TAU * ramp(p, 0.78, 1);
