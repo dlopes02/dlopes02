@@ -69,6 +69,7 @@ function sceneAt(t) {
     for (let i = 0; i < 3; i++) fan(z, y - 0.32 - 0.465 * i, x - L + 0.02, 0.225, i); // front intake
     fan(z, y - 1.2, x + L - 0.02, 0.22, 4); // rear exhaust
     for (let i = 0; i < 3; i++) fan(x - 0.43 * (i - 1) + 0.02, z, y - 0.13, 0.2, i + 5, 0.018, 0.035); // bottom, under the GPU
+    for (let i = 0; i < 3; i++) fan(x - 0.44 * (i - 1), z, y - H + 0.015, 0.215, i + 8, 0.035, 0.045); // top exhaust
     for (let i = 0; i < 4; i++) add(box(x + 0.66, y - 0.5 - 0.09 * i, z + 0.02, 0.1, 0.02, 0.22, 0.01), "chip"); // expansion slots
 
     // Motherboard, pump with tubes, RAM, GPU, SSD
