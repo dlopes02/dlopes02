@@ -136,10 +136,10 @@ function sceneAt(t) {
       const mx = x - MON[i], near = box(mx, y + 0.25, mz, 0.75, 0.85, 0.3, 0);
       if (near > 0.05) { add(near + 0.02, "metal"); continue; }
       const logo = hypot(mx, my);
-      let face = "metal", tint = 0;
+      let face = "metal";
       if (mz > 0.02 && abs(mx) < 0.665 && abs(my) < 0.45) face = i ? graph(mx, my) : onScreen(mx, my);
-      else if (mz < -0.02 && logo > 0.1 && logo < 0.17) { face = "rgb"; tint = atan2(my, mx) / TAU + glow; }
-      add(box(mx, my, mz, 0.7, 0.49, 0.035, 0.02), face, tint);
+      else if (mz < -0.02 && logo > 0.1 && logo < 0.17) face = "text";
+      add(box(mx, my, mz, 0.7, 0.49, 0.035, 0.02), face);
       add(box(mx, y + 0.7, mz + 0.06, 0.07, 0.3, 0.03, 0.02), "metal");
       add(box(mx, y - FLOOR - 0.03, mz, 0.3, 0.025, 0.2, 0.02), "metal");
     }
