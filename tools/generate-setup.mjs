@@ -15,10 +15,10 @@ const COLORS = {
   case: [150, 158, 190], inner: [50, 58, 90], tray: [62, 70, 104], strap: [20, 24, 36], board: [45, 120, 105], chip: [120, 135, 165], gpu: [225, 230, 245],
   blade: [150, 165, 200], gap: [45, 52, 80], tube: [95, 105, 135], metal: [165, 175, 205], key: [95, 105, 140],
   screen: [60, 90, 150], pink: [255, 110, 170], blue: [90, 190, 255], green: [120, 240, 140], yellow: [255, 215, 90], text: [235, 240, 255],
-  muted: [130, 150, 200],
+  muted: [130, 150, 200], red: [255, 50, 60],
   mug: [255, 205, 60], coffee: [175, 105, 60], steam: [170, 200, 225], on: [70, 225, 255], off: [100, 120, 165],
 };
-const FIXED = { gap: 0.25, screen: 0.06, pink: 0.95, blue: 0.95, green: 0.95, yellow: 0.95, text: 0.95, on: 0.95, rgb: 0.95, muted: 0.7 };
+const FIXED = { gap: 0.25, screen: 0.06, pink: 0.95, blue: 0.95, green: 0.95, yellow: 0.95, text: 0.95, on: 0.95, rgb: 0.95, muted: 0.7, red: 0.95 };
 const GLOW = [[60, 220, 255], [80, 130, 255], [165, 90, 255], [255, 80, 190], [165, 90, 255], [80, 130, 255]]; // RGB lighting cycle
 const hue = (h) => GLOW[floor((((h % 1) + 1) % 1) * GLOW.length)];
 
@@ -55,6 +55,11 @@ const ramp = (p, a, b) => { const k = min(1, max(0, (p - a) / (b - a))); return 
 const sway = (p) => 0.1 * sin(TAU * p); // gentle swing of the camera
 const phase = (t) => (t + 0.55) % 1; // the first frame shows the finished screen
 const TILT = [cos(0.1), sin(0.1)]; // slight slope of a real keyboard
+const LOGO = [ // lettering on the GPU backplate
+  "@@@@@@@  @@@@ @@",
+  "@@ @ @@ '@@.  @@",
+  "@@ @ @@ @@@@  @@",
+];
 const SPACE = 46; // key id of the space bar
 const FLOOR = -1.0, MON = [-1.65, -0.2], WIFI = -0.93; // desk height, monitor centres
 const TOWER = { x: 1.52, z: 0, yaw: 0.6, L: 0.74, H: 1.56, W: 0.42 }; // front is +x, glass is +z (local)
@@ -99,6 +104,14 @@ function sceneAt(t) {
     add(box(x + 0.52, y - 0.78, z + 0.37, 0.09, 0.14, 0.03, 0.01), abs(x + 0.52) < 0.04 ? "rgb" : "chip", y - glow); // fan hub
   };
 
+  // Backplate lettering, turned towards the viewer so it reads straight from the front
+  const backplate = (x, z) => {
+    const col = floor((x * cy - z * sy) / 0.0288 + 8), row = floor((x * sy + z * cy) / 0.136 + 1.5);
+    if (row < 0 || row > 2 || col < -1 || col > 16) return ["gpu", 0];
+    const c = LOGO[row][col] ?? " ";
+    return c === " " ? ["gap", 0] : ["red", c];
+  };
+
   const tower = (x, y, z) => {
     const { L, H, W } = TOWER;
     add(box(x, y - H + 0.02, z, L, 0.025, W, 0.01), "case"); // top
@@ -122,7 +135,8 @@ function sceneAt(t) {
     add(cone(x, y, z, [0.2, 1.44, -0.05], [0.56, 1.36, -0.05], 0.03), "tube");
     for (let i = 0; i < 2; i++) // two RAM sticks, lit along the front edge
       add(box(x - 0.08 - 0.17 * i, y - 1.12, z + 0.15, 0.042, 0.22, 0.12, 0.005), z > -0.06 || y > 1.33 ? "rgb" : "metal", y * 1.1 - glow + i * 0.5);
-    add(box(x + 0.05, y - 0.66, z + 0.04, 0.56, 0.085, 0.24, 0.03), z > 0.19 && abs(y - 0.66) < 0.026 ? "rgb" : "gpu", x * 0.5 + glow);
+    const [gpu, mark] = z > 0.19 && abs(y - 0.66) < 0.026 ? ["rgb", x * 0.5 + glow] : y > 0.735 ? backplate(x + 0.05, z + 0.04) : ["gpu", 0];
+    add(box(x + 0.05, y - 0.66, z + 0.04, 0.56, 0.085, 0.24, 0.03), gpu, mark);
     add(box(x - 0.52, y - 0.95, z + 0.3, 0.1, 0.14, 0.03, 0.01), "metal");
   };
 
