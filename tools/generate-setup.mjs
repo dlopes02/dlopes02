@@ -169,7 +169,7 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 function renderFrame(f) {
   const t = f / FRAMES, p = phase(t), { dist, info } = sceneAt(t);
   const angle = 0.1 * sin(TAU * p) + TAU * ramp(p, 0.72, 1);
-  const back = ramp(p, 0.72, 0.79) * (1 - ramp(p, 0.94, 1)), zoom = ZOOM * (1 + 0.09 * back), lift = 0.05 - 0.13 * back;
+  const back = ramp(p, 0.72, 0.79) * (1 - ramp(p, 0.94, 1)), zoom = ZOOM * (1 + 0.09 * back), lift = 0.024 - 0.104 * back; // whole rows, so the code stays crisp
   const cp = cos(PITCH), sp = sin(PITCH), ca = cos(angle), sa = sin(angle);
   const world = (x, y, z) => {
     const y1 = y * cp + z * sp, z1 = -y * sp + z * cp;
