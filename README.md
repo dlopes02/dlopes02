@@ -1,3 +1,3 @@
 <div align="center">
-<img src="https://raw.githubusercontent.com/dlopes02/dlopes02/main/debug-bot.svg" alt="A robot with a CRT monitor for a head, waving while it rotates 360 degrees in 3D ASCII" width="350">
+<img src="https://raw.githubusercontent.com/dlopes02/dlopes02/main/debug-desk.svg" alt="A 3D ASCII laptop typing code next to a steaming coffee, with a Wi-Fi symbol connecting above it" width="350">
 </div>
