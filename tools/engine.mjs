@@ -1,5 +1,5 @@
 // Small ray-marcher that turns signed distance functions into ASCII frames.
-export const COLS = 100, ROWS = 46, CW = 6, CH = 10, RAMP = ".:;!+*x#%@";
+export const COLS = 120, ROWS = 46, CW = 6, CH = 10, RAMP = ".:;!+*x#%@";
 export const TAU = 2 * Math.PI;
 const { hypot, min, max, abs, sin, cos } = Math;
 

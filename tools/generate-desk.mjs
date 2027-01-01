@@ -20,7 +20,7 @@ const CODE = [
 const width = (l) => l.slice(1).reduce((n, [w]) => n + w + 1, l[0]);
 const TOTAL = CODE.reduce((n, l) => n + width(l), 0);
 
-const LX = -0.38, HINGE = [-0.74, -0.42], LID = 1.0; // laptop centre, hinge (y, z), lid length
+const LX = -0.42, HINGE = [-0.74, -0.42], LID = 1.0; // laptop centre, hinge (y, z), lid length
 
 const desk = {
   colors: {
@@ -29,7 +29,7 @@ const desk = {
     mug: [255, 120, 70], coffee: [175, 105, 60], steam: [170, 200, 225], on: [70, 225, 255], off: [100, 120, 165],
   },
   fixed: { lit: 1, screen: 0.06, pink: 0.95, blue: 0.95, green: 0.95, yellow: 0.95, text: 0.95, on: 0.95 },
-  pitch: 0.34, zoom: 0.0066, step: 0.7, dy: 0.17, ambient: 0.22,
+  pitch: 0.34, zoom: 0.0066, step: 0.7, dy: 0.1, ambient: 0.22,
   angle: (turn) => {
     const p = phase(turn / TAU);
     return 0.13 * sin(TAU * p) + TAU * ramp(p, 0.78, 1);
@@ -66,26 +66,26 @@ const desk = {
 
       // Base with keyboard and trackpad
       let top = "metal";
-      if (y > HINGE[0] - 0.02 && abs(x) < 0.74) {
-        const kz = (z + 0.32) / 0.115, kx = (x + 0.74) / 0.123;
+      if (y > HINGE[0] - 0.02 && abs(x) < 0.92) {
+        const kz = (z + 0.32) / 0.115, kx = (x + 0.92) / 0.123;
         if (kz > 0 && kz < 4) {
-          const id = floor(kz) * 12 + floor(kx);
-          if (kx % 1 > 0.2 && kz % 1 > 0.18) top = id === hitKey % 48 ? "lit" : "key";
+          const id = floor(kz) * 15 + floor(kx);
+          if (kx % 1 > 0.2 && kz % 1 > 0.18) top = id === hitKey % 60 ? "lit" : "key";
         } else if (abs(x) < 0.22 && z > 0.22 && z < 0.5) top = "key";
       }
-      add(box(x, y - HINGE[0] + 0.05, z - 0.08, 0.86, 0.05, 0.52, 0.04), top);
+      add(box(x, y - HINGE[0] + 0.05, z - 0.08, 1.04, 0.05, 0.52, 0.04), top);
 
       // Lid, hinged at the back of the base
       const dy = y - HINGE[0] - 0.02, dz = z - HINGE[1];
       const v = dy * sp + dz * cp, w = -dy * cp + dz * sp;
-      const lid = box(x, v - LID / 2, w, 0.86, LID / 2, 0.035, 0.03);
+      const lid = box(x, v - LID / 2, w, 1.04, LID / 2, 0.035, 0.03);
       let face = "metal";
-      if (w > 0.02 && abs(x) < 0.79 && v > 0.08 && v < 0.94) face = power ? onScreen((x + 0.74) / 0.0455, v) : "screen";
+      if (w > 0.02 && abs(x) < 0.97 && v > 0.08 && v < 0.94) face = power ? onScreen((x + 0.9) / 0.055, v) : "screen";
       if (w < -0.02 && hypot(x, v - 0.52) < 0.11) face = power ? "lit" : "key"; // badge on the back
       add(lid, face);
 
       // Coffee
-      const mx = x0 - 1.08, mz = z - 0.2, my = y + 0.53;
+      const mx = x0 - 1.26, mz = z - 0.2, my = y + 0.53;
       add(max(cyl(mx, my, mz, 0.31, 0.29, 0.05), -cyl(mx, my - 0.1, mz, 0.245, 0.27)), "mug");
       add(cyl(mx, my - 0.18, mz, 0.25, 0.02), "coffee");
       add(max(hypot(hypot(mx - 0.33, my) - 0.15, mz) - 0.05, 0.29 - hypot(mx, mz)), "mug");
