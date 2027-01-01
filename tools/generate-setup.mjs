@@ -15,11 +15,10 @@ const COLORS = {
   case: [150, 158, 190], inner: [50, 58, 90], tray: [62, 70, 104], strap: [20, 24, 36], board: [45, 120, 105], chip: [120, 135, 165], gpu: [225, 230, 245],
   blade: [150, 165, 200], gap: [45, 52, 80], tube: [95, 105, 135], metal: [165, 175, 205], key: [95, 105, 140],
   screen: [60, 90, 150], pink: [255, 110, 170], blue: [90, 190, 255], green: [120, 240, 140], yellow: [255, 215, 90], text: [235, 240, 255],
-  drop: [225, 255, 235], rain: [70, 235, 120], trail: [30, 130, 75],
+  muted: [130, 150, 200],
   mug: [255, 205, 60], coffee: [175, 105, 60], steam: [170, 200, 225], on: [70, 225, 255], off: [100, 120, 165],
 };
-const FIXED = { gap: 0.25, screen: 0.06, pink: 0.95, blue: 0.95, green: 0.95, yellow: 0.95, text: 0.95, on: 0.95, rgb: 0.95, drop: 0.95, rain: 0.95, trail: 0.95 };
-const DIGITS = "0123456789ABCDEFXZ$=+*:"; // falling code glyphs
+const FIXED = { gap: 0.25, screen: 0.06, pink: 0.95, blue: 0.95, green: 0.95, yellow: 0.95, text: 0.95, on: 0.95, rgb: 0.95, muted: 0.7 };
 const GLOW = [[60, 220, 255], [80, 130, 255], [165, 90, 255], [255, 80, 190], [165, 90, 255], [80, 130, 255]]; // RGB lighting cycle
 const hue = (h) => GLOW[floor((((h % 1) + 1) % 1) * GLOW.length)];
 
@@ -36,8 +35,24 @@ const CODE = [
 const width = (l) => l.slice(1).reduce((n, [w]) => n + w + 1, l[0]);
 const TOTAL = CODE.reduce((n, l) => n + width(l), 0);
 
+// The website that code builds: [code line that adds it, row, column, text, colour]
+const fill = (line, row, col, w, rows, glyph, color) => Array.from({ length: rows }, (_, i) => [line, row + i, col, glyph.repeat(w), color]);
+const PAGE = [
+  [0, 0, 1, "DLOPES", "pink"], [0, 0, 24, "HOME", "text"], [0, 0, 30, "WORK", "muted"], [0, 0, 36, "ABOUT", "muted"],
+  [1, 2, 1, "HELLO, WORLD!", "text"], [1, 3, 1, "I BUILD WEBSITES", "text"],
+  [2, 5, 1, "=================", "muted"], [2, 6, 1, "=============", "muted"],
+  ...fill(3, 2, 23, 20, 7, "@", "rgb"),
+  [4, 8, 1, "@@@ START @@@", "green"],
+  ...[["pink", 1], ["blue", 16], ["yellow", 31]].flatMap(([color, col]) => [...fill(5, 10, col, 12, 3, "@", color), [5, 13, col, "=========", "text"], [5, 14, col, "======", "muted"]]),
+  [6, 16, 1, "MY WORK", "text"], ...fill(6, 17, 1, 20, 4, "@", "blue"), ...fill(6, 17, 23, 20, 4, "@", "rgb"),
+  [6, 21, 1, "============", "muted"], [6, 21, 23, "============", "muted"],
+];
+const BUTTON = 8, SCROLL = 8; // page row of the button, rows the page scrolls
+const CURSOR = ["@", "@@", "@@@", "@@@@", "@@"];
+
 const REAR = TAU / 2 + 0.58; // angle that shows the rear panel of the tower head-on
 const ramp = (p, a, b) => { const k = min(1, max(0, (p - a) / (b - a))); return k * k * (3 - 2 * k); };
+const sway = (p) => 0.1 * sin(TAU * p); // gentle swing of the camera
 const phase = (t) => (t + 0.55) % 1; // the first frame shows the finished screen
 const TILT = [cos(0.1), sin(0.1)]; // slight slope of a real keyboard
 const FLOOR = -1.0, MON = [-1.65, -0.2], WIFI = -0.93; // desk height, monitor centres
@@ -45,7 +60,7 @@ const TOWER = { x: 1.52, z: 0, yaw: 0.6, L: 0.74, H: 1.56, W: 0.42 }; // front i
 
 function sceneAt(t) {
   const p = phase(t), spin = t * TAU * (18 / 7), glow = 3 * t;
-  const typed = p > 0.7 ? 0 : TOTAL * min(1, max(0, (p - 0.03) / 0.4)), typing = p > 0.03 && p < 0.43;
+  const typed = p > 0.7 ? 0 : TOTAL * min(1, max(0, (p - 0.03) / 0.32)), typing = p > 0.03 && p < 0.35;
   const beat = floor(t * 24) % 6, bars = [4, 4, 4, 2, 3, 4][(beat + 1) % 6];
   const hitKey = typing ? (floor(p * FRAMES) * 11) % 56 : -1;
   const cy = cos(TOWER.yaw), sy = sin(TOWER.yaw), bob = 0.03 * sin(t * TAU * 2);
@@ -107,7 +122,7 @@ function sceneAt(t) {
 
   const onScreen = (x, y) => {
     const col = (x + 0.58) / 0.041, r = floor((0.38 - y) / 0.1026), f = (0.38 - y) / 0.1026 - r;
-    if (r < 0 || r >= CODE.length || f > 0.55) return "screen";
+    if (r < 0 || r >= CODE.length || f > 0.5) return "screen";
     let at = col;
     for (let i = 0; i < r; i++) at += width(CODE[i]);
     if (col >= 0 && at >= typed - 1.5 && at < typed + 0.5 && col < width(CODE[r]) + 1) return "text"; // cursor
@@ -117,13 +132,25 @@ function sceneAt(t) {
     return "screen";
   };
 
-  // Falling code: [material, glyph index]
-  const rain = (x, y) => {
-    const cell = floor((x + 0.634) / 0.0288), col = floor(cell / 3), row = floor((0.431 - y) / 0.0513);
-    if (cell < 0 || cell > 43 || cell % 3 === 2 || row < 0 || row > 16) return ["screen", 0];
-    const head = (t * (3 + (col * 7) % 4) + ((col * 0.618) % 1)) * 26, behind = (((floor(head) - row) % 26) + 26) % 26;
-    const code = floor(abs(sin(cell * 12.9898 + row * 78.233 + (behind < 3 ? floor(t * FRAMES) : 0)) * 43758.5)) % DIGITS.length;
-    return [behind < 1 ? "drop" : behind < 5 ? "rain" : behind < 12 ? "trail" : "screen", code];
+  // Browser on the right monitor: the page appears as its code is typed, then it gets used
+  let sum = 0;
+  const built = CODE.filter((l) => typed >= (sum += width(l)) - 1e-6).length;
+  const scroll = round(SCROLL * (ramp(p, 0.43, 0.47) - ramp(p, 0.51, 0.54)));
+  const move = ramp(p, 0.35, 0.39), away = ramp(p, 0.42, 0.46), clicked = p > 0.395 && p < 0.43;
+  const curX = round(36 - 27 * move + 21 * away), curY = round(13 - 3 * move + 1 * away);
+  const browser = Array.from({ length: 17 }, () => Array(44).fill(null));
+  const put = (row, col, text, color) => { for (let i = 0; i < text.length; i++) if (text[i] !== " " && browser[row]?.[col + i] !== undefined) browser[row][col + i] = [color, text[i]]; };
+  for (const [line, row, col, text, color] of PAGE) {
+    const at = row - scroll + 2;
+    if (line < built && at > 1) put(at, col, text, row === BUTTON && color === "green" && clicked ? "text" : color);
+  }
+  put(0, 1, "@", "pink"); put(0, 3, "@", "yellow"); put(0, 5, "@", "green"); put(0, 9, "LOCALHOST:3000", "text");
+  put(1, 0, "-".repeat(44), "muted"); put(1, 0, "=".repeat(round(44 * typed / TOTAL)), "on");
+  if (p > 0.34 && p < 0.6) CURSOR.forEach((l, i) => put(curY + i, curX, l, "text"));
+  const level = Math.tan(PITCH) * sin(sway(p)); // keeps text lines on one character row while the camera swings
+  const site = (x, y) => {
+    const cell = browser[floor((0.431 - y) / 0.0513)]?.[floor((x + 0.634) / 0.0288)];
+    return !cell ? ["screen", 0] : cell[0] === "rgb" ? ["rgb", x * 0.5 - y * 0.6 + glow] : cell;
   };
 
   const dist = (x, y, z) => {
@@ -133,14 +160,14 @@ function sceneAt(t) {
     const far = box(tx, ty - TOWER.H / 2, tz, TOWER.L + 0.06, TOWER.H / 2 + 0.06, TOWER.W + 0.03, 0);
     if (far > 0.05) add(far + 0.02, "case"); else tower(tx, ty, tz);
 
-    // Monitors: code on the left, falling code on the right
+    // Monitors: code on the left, the website it builds on the right
     const mz = z + 0.12, my = y - 0.02;
     for (let i = 0; i < 2; i++) {
       const mx = x - MON[i], near = box(mx, y + 0.25, mz, 0.75, 0.85, 0.3, 0);
       if (near > 0.05) { add(near + 0.02, "metal"); continue; }
       const logo = hypot(mx, my);
       let face = "metal", tint = 0;
-      if (mz > 0.02 && abs(mx) < 0.665 && abs(my) < 0.45) [face, tint] = i ? rain(mx, my) : [onScreen(mx, my), 0];
+      if (mz > 0.02 && abs(mx) < 0.665 && abs(my) < 0.45) [face, tint] = i ? site(mx, my + level * mx) : [onScreen(mx, my + level * mx), 0];
       else if (mz < -0.02 && logo > 0.1 && logo < 0.17) face = "text";
       add(box(mx, my, mz, 0.7, 0.49, 0.035, 0.02), face, tint);
       add(box(mx, y + 0.7, mz + 0.06, 0.07, 0.3, 0.03, 0.02), "metal");
@@ -197,7 +224,7 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
 function renderFrame(f) {
   const t = f / FRAMES, p = phase(t), { dist, info } = sceneAt(t);
-  const angle = 0.1 * sin(TAU * p) + REAR * ramp(p, 0.58, 0.73) + (TAU - REAR) * ramp(p, 0.87, 1); // pauses facing the cabling
+  const angle = sway(p) + REAR * ramp(p, 0.58, 0.73) + (TAU - REAR) * ramp(p, 0.87, 1); // pauses facing the cabling
   const back = ramp(p, 0.58, 0.64) * (1 - ramp(p, 0.95, 1)), zoom = ZOOM * (1 + 0.09 * back), lift = 0.024 - 0.145 * back; // whole rows, so the code stays crisp
   const cp = cos(PITCH), sp = sin(PITCH), ca = cos(angle), sa = sin(angle);
   const world = (x, y, z) => {
@@ -225,7 +252,7 @@ function renderFrame(f) {
           light = min(0.99, 0.24 + 0.62 * diff + 0.3 * (1 - max(0, n[2])) ** 3);
         }
         rgb = (m === "rgb" ? hue(h) : COLORS[m]).map((v) => v * (0.4 + 0.6 * light));
-        glyph = m === "drop" || m === "rain" || m === "trail" ? DIGITS[h] : RAMP[min(9, floor(light * 10))];
+        glyph = typeof h === "string" ? h : RAMP[min(9, floor(light * 10))];
         break;
       }
       z -= d * 0.8;
@@ -285,7 +312,7 @@ if (!isMainThread) {
   });
   const css = [...classes].map(([rgb, name]) => `.${name}{fill:rgb(${rgb})}`).join("");
   const W = COLS * CW, H = ROWS * CH;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="3D ASCII desk setup: a glass-sided tower PC with spinning RGB fans, two monitors with code, a steaming coffee and a Wi-Fi symbol">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="3D ASCII desk setup: a glass-sided tower PC with spinning RGB fans, two monitors with code and the website it builds, a steaming coffee and a Wi-Fi symbol">
 <style>text{font:bold 10px Consolas,Menlo,"DejaVu Sans Mono",monospace}${css}
 .f{visibility:hidden;animation:s ${SECONDS}s step-end infinite}
 @keyframes s{0%{visibility:visible}${(100 / FRAMES).toFixed(4)}%,100%{visibility:hidden}}
