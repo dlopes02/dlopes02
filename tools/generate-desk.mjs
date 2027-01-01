@@ -32,17 +32,17 @@ const desk = {
   pitch: 0.34, zoom: 0.0068, step: 0.7, dy: 0.1, ambient: 0.22,
   angle: (turn) => {
     const p = phase(turn / TAU);
-    return 0.13 * sin(TAU * p) + TAU * ramp(p, 0.78, 1);
+    return 0.13 * sin(TAU * p) + TAU * ramp(p, 0.83, 1);
   },
   at: (u, t) => {
-    const p = phase(t);
-    const open = ramp(p, 0, 0.1) * (1 - ramp(p, 0.76, 0.84));
+    const p = phase(t), q = p > 0.93 ? p - 1 : p; // q < 0: reopening while the spin ends
+    const open = ramp(q, -0.06, 0.02) * (1 - ramp(q, 0.85, 0.91));
     const phi = 0.03 + 1.8 * open, sp = sin(phi), cp = cos(phi);
-    const typed = TOTAL * min(1, max(0, (p - 0.13) / 0.4)), typing = p > 0.13 && p < 0.53;
-    const power = p > 0.07 && p < 0.8;
+    const typed = TOTAL * min(1, max(0, (q - 0.05) / 0.4)), typing = q > 0.05 && q < 0.45;
+    const power = q > -0.04 && q < 0.89;
     // Wi-Fi: connects arc by arc, then pulses, then drops when the lid closes
-    const beat = floor(((p - 0.24) / 0.5) * 20) % 5;
-    const bars = !power ? 0 : p < 0.24 ? floor((p - 0.07) / 0.0425) : p > 0.74 ? 4 : [4, 4, 2, 3, 4][beat];
+    const beat = floor(((q - 0.1) / 0.66) * 25) % 5;
+    const bars = !power ? 0 : q < 0.1 ? min(4, 1 + floor((q + 0.04) / 0.03)) : q > 0.76 ? 4 : [4, 4, 2, 3, 4][beat];
     const hitKey = typing ? floor(p * 96) * 7 : -1;
     const bob = 0.035 * sin(u * 2);
 
