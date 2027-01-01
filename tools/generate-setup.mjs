@@ -1,4 +1,4 @@
-// 3D ASCII desk setup: glass-sided tower PC, monitor typing code, coffee and Wi-Fi.
+// 3D ASCII desk setup: glass-sided tower PC, dual monitors, coffee and Wi-Fi.
 // Usage: node tools/generate-setup.mjs   (no dependencies)
 import { writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
@@ -6,13 +6,13 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 import { box, cone, cyl, ell, sphere, RAMP, TAU } from "./engine.mjs";
 const { sin, cos, abs, max, min, hypot, atan2, floor, round } = Math;
 
-const COLS = 164, ROWS = 68, CW = 6, CH = 10;
-const FRAMES = 96, SECONDS = 10;
-const PITCH = 0.36, ZOOM = 0.0048, DEPTH = 2.6;
+const COLS = 184, ROWS = 68, CW = 6, CH = 10;
+const FRAMES = 100, SECONDS = 11;
+const PITCH = 0.36, ZOOM = 0.0048, DEPTH = 3;
 const BG = [13, 17, 23];
 
 const COLORS = {
-  case: [150, 158, 190], inner: [50, 58, 90], board: [45, 120, 105], chip: [120, 135, 165], gpu: [225, 230, 245],
+  case: [150, 158, 190], inner: [50, 58, 90], tray: [62, 70, 104], strap: [20, 24, 36], board: [45, 120, 105], chip: [120, 135, 165], gpu: [225, 230, 245],
   blade: [150, 165, 200], gap: [45, 52, 80], tube: [95, 105, 135], metal: [165, 175, 205], key: [95, 105, 140],
   screen: [60, 90, 150], pink: [255, 110, 170], blue: [90, 190, 255], green: [120, 240, 140], yellow: [255, 215, 90], text: [235, 240, 255],
   mug: [255, 205, 60], coffee: [175, 105, 60], steam: [170, 200, 225], on: [70, 225, 255], off: [100, 120, 165],
@@ -34,15 +34,16 @@ const CODE = [
 const width = (l) => l.slice(1).reduce((n, [w]) => n + w + 1, l[0]);
 const TOTAL = CODE.reduce((n, l) => n + width(l), 0);
 
+const REAR = TAU / 2 + 0.58; // angle that shows the rear panel of the tower head-on
 const ramp = (p, a, b) => { const k = min(1, max(0, (p - a) / (b - a))); return k * k * (3 - 2 * k); };
 const phase = (t) => (t + 0.55) % 1; // the first frame shows the finished screen
 const TILT = [cos(0.1), sin(0.1)]; // slight slope of a real keyboard
-const FLOOR = -1.0, MON = -1.05; // desk height, monitor centre
-const TOWER = { x: 1.0, z: 0, yaw: 0.6, L: 0.74, H: 1.56, W: 0.37 }; // front is +x, glass is +z (local)
+const FLOOR = -1.0, MON = [-1.65, -0.2], WIFI = -0.93; // desk height, monitor centres
+const TOWER = { x: 1.52, z: 0, yaw: 0.6, L: 0.74, H: 1.56, W: 0.42 }; // front is +x, glass is +z (local)
 
 function sceneAt(t) {
   const p = phase(t), spin = t * TAU * (18 / 7), glow = 3 * t;
-  const typed = p > 0.87 ? 0 : TOTAL * min(1, max(0, (p - 0.03) / 0.45)), typing = p > 0.03 && p < 0.48;
+  const typed = p > 0.7 ? 0 : TOTAL * min(1, max(0, (p - 0.03) / 0.4)), typing = p > 0.03 && p < 0.43;
   const beat = floor(t * 24) % 6, bars = [4, 4, 4, 2, 3, 4][(beat + 1) % 6];
   const hitKey = typing ? (floor(p * FRAMES) * 11) % 56 : -1;
   const cy = cos(TOWER.yaw), sy = sin(TOWER.yaw), bob = 0.03 * sin(t * TAU * 2);
@@ -59,11 +60,28 @@ function sceneAt(t) {
     else add(v0, cos(7 * (a + spin + r * 4)) > -0.15 ? "blade" : "gap");
   };
 
+  // Cable management behind the tray: nested parallel runs, velcro straps, PSU, SSDs and fan hub
+  const cabling = (x, y, z) => {
+    for (let i = 0; i < 4; i++) {
+      const cx = 0.24 + 0.085 * i, lo = 0.46 - 0.1026 * i, hi = 1.04 + 0.1026 * i, w = 0.38;
+      const run = min(
+        cone(x, y, z, [-0.2, lo, -w], [cx, lo, -w], 0.027), cone(x, y, z, [cx, lo, -w], [cx, hi, -w], 0.027),
+        cone(x, y, z, [cx, hi, -w], [-0.5, hi, -w], 0.027));
+      add(run, i === 1 ? "text" : "rgb", [0.05, 0, 0.4, 0.55][i]);
+    }
+    for (const sy of [0.62, 0.9]) add(box(x - 0.37, y - sy, z + 0.385, 0.19, 0.03, 0.033, 0.01), "strap");
+    for (const sx of [-0.3, 0.02]) add(box(x - sx, y - 1.19, z + 0.385, 0.028, 0.21, 0.033, 0.01), "strap");
+    add(box(x + 0.44, y - 0.3, z + 0.37, 0.24, 0.2, 0.04, 0.01), hypot(x + 0.44, y - 0.3) < 0.15 ? (sin(hypot(x + 0.44, y - 0.3) * 90) > 0 ? "chip" : "gap") : "case"); // PSU
+    for (let i = 0; i < 2; i++) add(box(x + 0.14, y - 0.66 - 0.2 * i, z + 0.37, 0.15, 0.075, 0.03, 0.01), abs(x + 0.14) < 0.07 && abs(y - 0.66 - 0.2 * i) < 0.03 ? "on" : "metal"); // SSDs
+    add(box(x + 0.52, y - 0.78, z + 0.37, 0.09, 0.14, 0.03, 0.01), abs(x + 0.52) < 0.04 ? "rgb" : "chip", y - glow); // fan hub
+  };
+
   const tower = (x, y, z) => {
     const { L, H, W } = TOWER;
     add(box(x, y - H + 0.02, z, L, 0.025, W, 0.01), "case"); // top
     add(box(x, y - 0.05, z, L, 0.03, W, 0.01), "case"); // bottom
-    add(box(x, y - H / 2, z + W - 0.02, L, H / 2, 0.02, 0.01), z > -W + 0.01 ? "inner" : "case"); // closed side
+    add(box(x, y - H / 2, z + 0.335, L, H / 2, 0.01, 0.005), z > -0.335 ? "inner" : "tray"); // motherboard tray
+    if (z < -0.3) cabling(x, y, z);
     add(box(x - L + 0.03, y - H / 2, z, 0.03, H / 2, W, 0.01), "case"); // front
     add(box(x + L - 0.03, y - H / 2, z, 0.03, H / 2, W, 0.01), x > -L + 0.05 ? "inner" : "case"); // rear
     add(box(abs(x) - L + 0.12, y, z, 0.08, 0.05, W - 0.06, 0.02), "chip"); // feet
@@ -86,7 +104,7 @@ function sceneAt(t) {
   };
 
   const onScreen = (x, y) => {
-    const col = (x + 0.7) / 0.041, r = floor((0.38 - y) / 0.1026), f = (0.38 - y) / 0.1026 - r;
+    const col = (x + 0.58) / 0.041, r = floor((0.38 - y) / 0.1026), f = (0.38 - y) / 0.1026 - r;
     if (r < 0 || r >= CODE.length || f > 0.55) return "screen";
     let at = col;
     for (let i = 0; i < r; i++) at += width(CODE[i]);
@@ -97,6 +115,14 @@ function sceneAt(t) {
     return "screen";
   };
 
+  const graph = (x, y) => {
+    if (y > 0.28) return y > 0.33 && y < 0.386 && x > -0.58 && x < 0.1 ? (x < -0.3 ? "text" : x > -0.26 ? "blue" : "screen") : "screen"; // title
+    const u = (x + 0.58) / 0.116, i = floor(u);
+    if (u < 0 || u >= 10 || u % 1 > 0.7 || y < -0.38) return "screen";
+    const level = 0.3 + 0.2 * sin(t * TAU * 4 + i * 1.3) + 0.12 * sin(t * TAU * 7 - i * 2.1), h = y + 0.38;
+    return h > level ? "screen" : h > 0.42 ? "pink" : h > 0.24 ? "yellow" : "green";
+  };
+
   const dist = (x, y, z) => {
     d = 1e9; m = "";
     // Tower, skipped while the ray is far from its bounds
@@ -104,22 +130,22 @@ function sceneAt(t) {
     const far = box(tx, ty - TOWER.H / 2, tz, TOWER.L + 0.06, TOWER.H / 2 + 0.06, TOWER.W + 0.03, 0);
     if (far > 0.05) add(far + 0.02, "case"); else tower(tx, ty, tz);
 
-    // Monitor
-    const mx = x - MON, my = y - 0.02, mz = z + 0.12;
-    const near = box(mx, y + 0.25, mz, 0.9, 0.85, 0.3, 0);
-    if (near > 0.05) add(near + 0.02, "metal");
-    else {
-      let face = "metal";
-      if (mz > 0.02 && abs(mx) < 0.81 && abs(my) < 0.45) face = onScreen(mx, my);
+    // Monitors: code on the left, live graph on the right
+    const mz = z + 0.12, my = y - 0.02;
+    for (let i = 0; i < 2; i++) {
+      const mx = x - MON[i], near = box(mx, y + 0.25, mz, 0.75, 0.85, 0.3, 0);
+      if (near > 0.05) { add(near + 0.02, "metal"); continue; }
       const logo = hypot(mx, my);
-      if (mz < -0.02 && logo > 0.1 && logo < 0.17) add(box(mx, my, mz, 0.85, 0.49, 0.035, 0.02), "rgb", atan2(my, mx) / TAU + glow);
-      else add(box(mx, my, mz, 0.85, 0.49, 0.035, 0.02), face);
+      let face = "metal", tint = 0;
+      if (mz > 0.02 && abs(mx) < 0.665 && abs(my) < 0.45) face = i ? graph(mx, my) : onScreen(mx, my);
+      else if (mz < -0.02 && logo > 0.1 && logo < 0.17) { face = "rgb"; tint = atan2(my, mx) / TAU + glow; }
+      add(box(mx, my, mz, 0.7, 0.49, 0.035, 0.02), face, tint);
       add(box(mx, y + 0.7, mz + 0.06, 0.07, 0.3, 0.03, 0.02), "metal");
-      add(box(mx, y - FLOOR - 0.03, mz, 0.34, 0.025, 0.2, 0.02), "metal");
+      add(box(mx, y - FLOOR - 0.03, mz, 0.3, 0.025, 0.2, 0.02), "metal");
     }
 
     // Mechanical keyboard, lying on the desk, every key backlit
-    const kx = x + 0.86, dy = y - FLOOR - 0.06, dz = z - 0.7;
+    const kx = x + 0.88, dy = y - FLOOR - 0.06, dz = z - 0.7;
     const ky = dy * TILT[0] + dz * TILT[1], kz = dz * TILT[0] - dy * TILT[1];
     const v = (kz + 0.216) / 0.108, u = (kx + 0.6) / 0.0858 - 0.25 * (floor(v) % 2);
     let top = "key", tint = 0;
@@ -131,7 +157,7 @@ function sceneAt(t) {
     add(box(kx, ky, kz, 0.66, 0.035, 0.26, 0.02), top, tint);
 
     // Gaming mouse: glowing rim, split buttons, lit wheel and palm logo
-    const ox = x - 0.06, qy = y - FLOOR - 0.05, qz = z - 0.7;
+    const ox = x - 0.05, qy = y - FLOOR - 0.05, qz = z - 0.7;
     const oy = qy * TILT[0] + qz * TILT[1], oz = qz * TILT[0] - qy * TILT[1];
     const wheel = abs(ox) < 0.03 && oz > -0.17 && oz < -0.06, logo = hypot(ox, oz - 0.12) < 0.05;
     const split = (abs(ox) < 0.018 && oz < 0) || abs(oz) < 0.022;
@@ -139,7 +165,7 @@ function sceneAt(t) {
     add(ell(ox, oy + 0.03, oz, 0.2, 0.035, 0.3), "rgb", atan2(oz, ox) / TAU + glow);
 
     // Coffee
-    const cx = x + 2.0, cz = z - 0.55, c = y - FLOOR - 0.24;
+    const cx = x + 2.17, cz = z - 0.55, c = y - FLOOR - 0.24;
     add(max(cyl(cx, c, cz, 0.19, 0.19, 0.03), -cyl(cx, c - 0.06, cz, 0.15, 0.17)), "mug");
     add(cyl(cx, c - 0.12, cz, 0.155, 0.015), "coffee");
     add(max(hypot(hypot(cx - 0.2, c) - 0.1, cz) - 0.035, 0.18 - hypot(cx, cz)), "mug");
@@ -149,12 +175,12 @@ function sceneAt(t) {
       add(max(hypot(cx + 0.06 - 0.12 * i - 0.045 * sin(y * 10 - t * TAU * 6 + i * 2), cz) - 0.036, -e, e - end), "steam");
     }
 
-    // Wi-Fi above the monitor
-    const wy = y - 0.64 - bob, a = min(0.8, max(-0.8, atan2(mx, wy)));
-    add(sphere(mx, wy, mz, 0.07), "on");
+    // Wi-Fi above the monitors
+    const wx = x - WIFI, wy = y - 0.64 - bob, a = min(0.8, max(-0.8, atan2(wx, wy)));
+    add(sphere(wx, wy, mz, 0.07), "on");
     for (let i = 1; i <= 3; i++) {
       const R = 0.02 + 0.21 * i;
-      add(hypot(mx - R * sin(a), wy - R * cos(a), mz) - 0.05, bars > i ? "on" : "off");
+      add(hypot(wx - R * sin(a), wy - R * cos(a), mz) - 0.05, bars > i ? "on" : "off");
     }
     return d;
   };
@@ -168,8 +194,8 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
 function renderFrame(f) {
   const t = f / FRAMES, p = phase(t), { dist, info } = sceneAt(t);
-  const angle = 0.1 * sin(TAU * p) + TAU * ramp(p, 0.72, 1);
-  const back = ramp(p, 0.72, 0.79) * (1 - ramp(p, 0.94, 1)), zoom = ZOOM * (1 + 0.09 * back), lift = 0.024 - 0.104 * back; // whole rows, so the code stays crisp
+  const angle = 0.1 * sin(TAU * p) + REAR * ramp(p, 0.58, 0.73) + (TAU - REAR) * ramp(p, 0.87, 1); // pauses facing the cabling
+  const back = ramp(p, 0.58, 0.64) * (1 - ramp(p, 0.95, 1)), zoom = ZOOM * (1 + 0.09 * back), lift = 0.024 - 0.104 * back; // whole rows, so the code stays crisp
   const cp = cos(PITCH), sp = sin(PITCH), ca = cos(angle), sa = sin(angle);
   const world = (x, y, z) => {
     const y1 = y * cp + z * sp, z1 = -y * sp + z * cp;
@@ -208,6 +234,13 @@ function renderFrame(f) {
       const s = (((gx * 0.75 - gy * 0.45 + angle * 0.9 + t) % 1) + 1) % 1;
       const band = abs(s - 0.35) < 0.055 || abs(s - 0.47) < 0.018;
       rgb = mix(rgb ?? BG, [190, 220, 255], band ? 0.5 : 0.07);
+      if (band && (glyph === " " || RAMP.indexOf(glyph) < 5)) glyph = "/";
+    }
+    // Smoked, semi-transparent rear panel over the cabling
+    const kb = (-TOWER.W - a[2]) / (b[2] - a[2]), bx = a[0] + (b[0] - a[0]) * kb, by = a[1] + (b[1] - a[1]) * kb;
+    if (kb > z && b[2] < a[2] && abs(bx) < TOWER.L && by > 0.06 && by < TOWER.H - 0.03) {
+      const s = (((bx * 0.75 + by * 0.45 + angle * 0.9) % 1) + 1) % 1, band = abs(s - 0.4) < 0.03;
+      rgb = mix(rgb ?? BG, band ? [190, 220, 255] : [40, 46, 72], band ? 0.35 : 0.2);
       if (band && (glyph === " " || RAMP.indexOf(glyph) < 5)) glyph = "/";
     }
     return rgb && glyph !== " " ? [glyph, rgb.map((v) => min(255, round(v / 24) * 24)).join()] : null;
@@ -249,7 +282,7 @@ if (!isMainThread) {
   });
   const css = [...classes].map(([rgb, name]) => `.${name}{fill:rgb(${rgb})}`).join("");
   const W = COLS * CW, H = ROWS * CH;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="3D ASCII desk setup: a glass-sided tower PC with spinning RGB fans, a monitor typing code, a steaming coffee and a Wi-Fi symbol">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="3D ASCII desk setup: a glass-sided tower PC with spinning RGB fans, two monitors with code and a live graph, a steaming coffee and a Wi-Fi symbol">
 <style>text{font:bold 10px Consolas,Menlo,"DejaVu Sans Mono",monospace}${css}
 .f{visibility:hidden;animation:s ${SECONDS}s step-end infinite}
 @keyframes s{0%{visibility:visible}${(100 / FRAMES).toFixed(4)}%,100%{visibility:hidden}}
