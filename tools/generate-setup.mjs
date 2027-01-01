@@ -67,7 +67,7 @@ function sceneAt(t) {
       const run = min(
         cone(x, y, z, [-0.2, lo, -w], [cx, lo, -w], 0.027), cone(x, y, z, [cx, lo, -w], [cx, hi, -w], 0.027),
         cone(x, y, z, [cx, hi, -w], [-0.5, hi, -w], 0.027));
-      add(run, i === 1 ? "text" : "rgb", [0.05, 0, 0.4, 0.55][i]);
+      add(run, "text");
     }
     for (const sy of [0.62, 0.9]) add(box(x - 0.37, y - sy, z + 0.385, 0.19, 0.03, 0.033, 0.01), "strap");
     for (const sx of [-0.3, 0.02]) add(box(x - sx, y - 1.19, z + 0.385, 0.028, 0.21, 0.033, 0.01), "strap");
