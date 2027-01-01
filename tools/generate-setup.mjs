@@ -78,8 +78,8 @@ function sceneAt(t) {
     add(max(pr - 0.16, abs(z + 0.17) - 0.1), pr > 0.1 ? "rgb" : "chip", atan2(py, px) / TAU - glow);
     add(cone(x, y, z, [-0.12, 1.22, -0.1], [0.2, 1.44, -0.05], 0.03), "tube");
     add(cone(x, y, z, [0.2, 1.44, -0.05], [0.56, 1.36, -0.05], 0.03), "tube");
-    for (let i = 0; i < 4; i++)
-      add(box(x - 0.06 - 0.085 * i, y - 1.14, z + 0.17, 0.02, 0.19, 0.1, 0.005), y > 1.24 ? "rgb" : "chip", y * 0.6 - glow + i * 0.06);
+    for (let i = 0; i < 2; i++) // two RAM sticks, lit along the front edge
+      add(box(x - 0.08 - 0.17 * i, y - 1.12, z + 0.15, 0.042, 0.22, 0.12, 0.005), z > -0.06 || y > 1.33 ? "rgb" : "metal", y * 1.1 - glow + i * 0.5);
     add(box(x + 0.05, y - 0.66, z + 0.04, 0.56, 0.085, 0.24, 0.03), z > 0.19 && abs(y - 0.66) < 0.026 ? "rgb" : "gpu", x * 0.5 + glow);
     add(box(x - 0.52, y - 0.95, z + 0.3, 0.1, 0.14, 0.03, 0.01), "metal");
   };
