@@ -229,11 +229,11 @@ function sceneAt(t) {
     }
 
     // Wi-Fi above the monitors
-    const wx = x - WIFI, wy = y - 0.75 - bob, a = min(0.8, max(-0.8, atan2(wx, wy)));
-    add(sphere(wx, wy, mz, 0.07), "on");
+    const wx = x - WIFI, wy = y - 0.74 - bob, a = min(0.8, max(-0.8, atan2(wx, wy)));
+    add(sphere(wx, wy, mz, 0.06), "on");
     for (let i = 1; i <= 3; i++) {
-      const R = 0.02 + 0.21 * i;
-      add(hypot(wx - R * sin(a), wy - R * cos(a), mz) - 0.05, bars > i ? "on" : "off");
+      const R = 0.02 + 0.17 * i;
+      add(hypot(wx - R * sin(a), wy - R * cos(a), mz) - 0.042, bars > i ? "on" : "off");
     }
     return d;
   };
